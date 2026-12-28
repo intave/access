@@ -34,9 +34,9 @@ dependencies {
 The host registers its implementation with `IntaveAccessor.register(access)` and calls `IntaveAccessor.unregister(access)` on shutdown. If Intave is offline or the player has left, this lookup returns an empty `Optional`.
 
 ```java
-import de.jpx3.intave.IntaveAccessor;
-import de.jpx3.intave.access.player.PlayerAccess;
-import de.jpx3.intave.access.player.PlayerSnapshot;
+import ac.intave.access.IntaveAccessor;
+import ac.intave.access.player.PlayerAccess;
+import ac.intave.access.player.PlayerSnapshot;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -81,9 +81,9 @@ The host selects public settings after applying defaults and limits. Timings cov
 Use `access.isCloudActive()` to check the connection and `access.cloud().capabilities()` to see which requests the current connection supports. For example, check `access.cloud().supports(CloudCapability.PLAYTIME_HISTORY)` before offering a playtime view.
 
 ```java
-import de.jpx3.intave.access.IntaveAccess;
-import de.jpx3.intave.access.check.Check;
-import de.jpx3.intave.access.cloud.ViolationTrend;
+import ac.intave.access.IntaveAccess;
+import ac.intave.access.check.Check;
+import ac.intave.access.cloud.ViolationTrend;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
