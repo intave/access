@@ -88,7 +88,13 @@ public enum Check {
   }
 
   static Check owner(Check check, String threshold) {
-    return check == AUTOCLICKER && "spear-swap.thresholds".equalsIgnoreCase(threshold) ? MACRO : check;
+    if (check == AUTOCLICKER && "spear-swap.thresholds".equalsIgnoreCase(threshold)) {
+      return MACRO;
+    }
+    if (check == TIMER && "statistics".equalsIgnoreCase(threshold)) {
+      return MACRO;
+    }
+    return check;
   }
 
   public static String canonicalThreshold(String name, String threshold) {
@@ -97,6 +103,9 @@ public enum Check {
     }
     if ("spear-swap.thresholds".equalsIgnoreCase(threshold) && owner(fromName(name), threshold) == MACRO) {
       return DEFAULT_THRESHOLD;
+    }
+    if ("statistics".equalsIgnoreCase(threshold) && owner(fromName(name), threshold) == MACRO) {
+      return "statistics";
     }
     if ("clickspeedlimiter".equalsIgnoreCase(name) && !threshold.startsWith("speed-limit.")) {
       return "speed-limit." + threshold;

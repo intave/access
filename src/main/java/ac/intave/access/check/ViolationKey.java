@@ -11,10 +11,11 @@ public final class ViolationKey {
   public static final ViolationKey INTERACTION_ENTITY_CURSOR = of(Check.INTERACTION, "applicable-thresholds.entity-cursor");
   public static final ViolationKey INTERACTION_FAST_STAB = of(Check.INTERACTION, "applicable-thresholds.fast-stab");
   public static final ViolationKey MACRO_SPEAR_SWAP = of(Check.MACRO);
+  public static final ViolationKey MACRO_STATISTICS = of(Check.MACRO, "statistics");
   @Deprecated public static final ViolationKey AUTOCLICKER_SPEAR_SWAP = MACRO_SPEAR_SWAP;
   public static final ViolationKey PROTOCOL_ELYTRA_INPUT = of(Check.PROTOCOL, "applicable-thresholds.elytra-input");
   public static final ViolationKey TIMER_MICROBLINK = of(Check.TIMER, "microblink");
-  public static final ViolationKey TIMER_STATISTICS = of(Check.TIMER, "statistics");
+  @Deprecated public static final ViolationKey TIMER_STATISTICS = MACRO_STATISTICS;
 
   private final Check check;
   private final String threshold;

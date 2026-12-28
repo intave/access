@@ -76,6 +76,22 @@ class IntaveAccessTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation")
+  void velocityStatisticsBelongToMacroAndRetainTheLegacyTimerKey() {
+    ViolationKey key = ViolationKey.MACRO_STATISTICS;
+    assertSame(Check.MACRO, key.check());
+    assertEquals("statistics", key.threshold());
+    assertSame(key, ViolationKey.TIMER_STATISTICS);
+    assertEquals(key, ViolationKey.of(Check.TIMER, "statistics"));
+    assertEquals(key, ViolationKey.of("Timer", "Statistics"));
+    assertEquals(key, ViolationKey.of("Macro", "statistics"));
+    assertEquals("macro", Check.canonicalKey("timer", "statistics"));
+    assertNotEquals(key, ViolationKey.MACRO_SPEAR_SWAP);
+    assertSame(Check.TIMER, ViolationKey.of(Check.TIMER).check());
+    assertSame(Check.TIMER, ViolationKey.TIMER_MICROBLINK.check());
+  }
+
+  @Test
   void ranksOneThresholdWithStableTiesAndSkipsDisconnectedPlayers() {
     UUID first = new UUID(0, 1);
     UUID second = new UUID(0, 2);
