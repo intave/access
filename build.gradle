@@ -1,0 +1,99 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'signing'
+}
+
+group = 'ac.intave'
+version = providers.gradleProperty('releaseVersion').getOrElse('15.0.0')
+def githubRepository = providers.environmentVariable('GITHUB_REPOSITORY').getOrElse('intave/access')
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+javadoc {
+    options.encoding = 'UTF-8'
+    options.addBooleanOption('Xdoclint:all,-missing', true)
+}
+
+tasks.withType(Jar).configureEach {
+    from('LICENSE.md') {
+        into 'META-INF'
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+
+            pom {
+                name = 'Intave Access'
+                description = 'The public Java API for accessing Intave player data, checks and cloud history.'
+                url = "https://github.com/${githubRepository}"
+                licenses {
+                    license {
+                        name = 'PolyForm Perimeter License 1.0.0'
+                        url = 'https://polyformproject.org/licenses/perimeter/1.0.0/'
+                        distribution = 'repo'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'Jpx3'
+                        name = 'Richard Strunk'
+                        organization = 'Intave'
+                        organizationUrl = 'https://intave.ac'
+                    }
+                }
+                scm {
+                    connection = "scm:git:https://github.com/${githubRepository}.git"
+                    developerConnection = "scm:git:ssh://git@github.com/${githubRepository}.git"
+                    url = "https://github.com/${githubRepository}"
+                }
+            }
+        }
+    }
+
+    repositories {
+        maven {
+            name = 'central'
+            url = uri('https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/')
+            credentials {
+                username = providers.gradleProperty('centralUsername').orNull
+                password = providers.gradleProperty('centralPassword').orNull
+            }
+        }
+    }
+}
+
+signing {
+    required = !project.version.endsWith('-SNAPSHOT')
+    useInMemoryPgpKeys(
+        providers.gradleProperty('signingKey').orNull,
+        providers.gradleProperty('signingPassword').orNull
+    )
+    sign publishing.publications.mavenJava
+}
