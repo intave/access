@@ -5,18 +5,17 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Mitigation strategy
- */
 public enum MitigationStrategy {
   AGGRESSIVE("AGGRESSIVE"),
   CAREFUL("CAREFUL"),
   LENIENT("LENIENT"),
   SILENT("SILENT"),
+  BARELY("BARELY"),
 
   NOT_SUPPORTED("");
 
-  private final static Map<String, MitigationStrategy> BY_NAME = new HashMap<>();
+  private static final Map<String, MitigationStrategy> BY_NAME = new HashMap<>();
+
   static {
     Arrays.stream(values()).forEach(value -> BY_NAME.put(value.name, value));
   }

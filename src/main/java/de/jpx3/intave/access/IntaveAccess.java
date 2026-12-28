@@ -1,86 +1,127 @@
+/*
+ * Copyright 2026 Intave
+ *
+ * This software is licensed under the PolyForm Perimeter License 1.0.0.
+ * You may use this software for any purpose, except for providing to
+ * others any product that competes with the software.
+ *
+ * A copy of the license is available at:
+ *   https://polyformproject.org/licenses/perimeter/1.0.0/
+ */
+
 package de.jpx3.intave.access;
 
-import de.jpx3.intave.IntaveAccessor;
 import de.jpx3.intave.access.check.Check;
 import de.jpx3.intave.access.check.CheckAccess;
+import de.jpx3.intave.access.check.CommandThresholds;
 import de.jpx3.intave.access.check.UnknownCheckException;
+import de.jpx3.intave.access.check.ViolationKey;
+import de.jpx3.intave.access.cloud.CloudAccess;
 import de.jpx3.intave.access.player.PlayerAccess;
 import de.jpx3.intave.access.player.UnknownPlayerException;
 import de.jpx3.intave.access.player.trust.TrustFactor;
 import de.jpx3.intave.access.player.trust.TrustFactorResolver;
-import de.jpx3.intave.access.server.ServerAccess;
-import de.jpx3.intave.access.player.storage.StorageGateway;
-import org.bukkit.entity.Player;
 
 import java.io.PrintStream;
-import java.lang.ref.WeakReference;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
-/**
- * This is the main gateway interface for access to Intave, hence the name.
- * It will be made available to the user either via {@link IntaveAccessor#unsafeAccess()}
- * or via {@link WeakReference} at {@link IntaveAccessor#weakAccess()}.
- */
 public interface IntaveAccess {
+  String version();
 
-  /**
-   * Overrides the global trustfactor resolver with a new one.
-   * See {@link TrustFactorResolver} on how they work.
-   * If a <code>null</code> reference is passed, Intave will
-   * fall back to its default trustfactor resolver.
-   * @param resolver The overriding resolver
-   */
+  TrustFactor defaultTrustFactor();
+
   void setTrustFactorResolver(TrustFactorResolver resolver);
 
-  /**
-   * Sets a new global default trustfactor.
-   * This trustfactor is assigned to all new players,
-   * unless stated differently with a {@link TrustFactorResolver}
-   * @param defaultTrustFactor the new default trustfactor
-   */
   void setDefaultTrustFactor(TrustFactor defaultTrustFactor);
 
-  /**
-   * Subscribe a {@link PrintStream} to Intave's console output.
-   * @param stream the stream to receive Intave's console output.
-   */
   void subscribeOutputStream(PrintStream stream);
 
-  /**
-   * Remove a subscription from Intave's console output.
-   * @param stream the stream to unsubscribe
-   */
   void unsubscribeOutputStream(PrintStream stream);
 
-  void setStorageGateway(StorageGateway gateway);
+  Set<UUID> trackedPlayerIds();
 
-  /**
-   * Retrieves a player-specific {@link PlayerAccess}.
-   * @param player the specified player
-   * @return an access controller to enter a player-constraint context
-   * @throws UnknownPlayerException in case the player can't be found
-   */
-  PlayerAccess player(Player player);
+  PlayerAccess player(UUID playerId);
 
-  /**
-   * Retrieves server access control in {@link ServerAccess}
-   * @return an access controller to enter server context
-   */
-  ServerAccess server();
+  default Optional<PlayerAccess> findPlayer(UUID playerId) {
+    try {
+      return Optional.of(player(playerId));
+    } catch (UnknownPlayerException unknown) {
+      return Optional.empty();
+    }
+  }
 
-  /**
-   * Retrieves check-specific access control in {@link CheckAccess}
-   * @param checkName the name of the requested check
-   * @return an access controller to enter check access context
-   * @throws UnknownCheckException in case the check can't be found
-   */
+  CloudAccess cloud();
+
+  default boolean isCloudActive() {
+    return cloud().isCloudActive();
+  }
+
+  default IntaveSnapshot snapshot() {
+    return new IntaveSnapshot(this);
+  }
+
   CheckAccess check(String checkName) throws UnknownCheckException;
 
-  /**
-   * Retrieves check-specific access control in {@link CheckAccess}
-   * @param check the enum type of the requested check
-   * @return an access controller to enter check access context
-   */
-  CheckAccess check(Check check);
+  default CheckAccess check(Check check) {
+    return check(check.typeName());
+  }
+
+  default Optional<CheckAccess> findCheck(String checkName) {
+    try {
+      return Optional.of(check(checkName));
+    } catch (UnknownCheckException unknown) {
+      return Optional.empty();
+    }
+  }
+
+  default CommandThresholds thresholds(ViolationKey key) {
+    return check(key.check()).thresholds(key.threshold());
+  }
+
+  default Map<Check, CheckAccess> checks() {
+    Map<Check, CheckAccess> checks = new EnumMap<>(Check.class);
+    for (Check check : Check.values()) {
+      findCheck(check.typeName()).ifPresent(access -> checks.put(check, access));
+    }
+    return Collections.unmodifiableMap(checks);
+  }
+
+  default Map<UUID, Double> topViolations(ViolationKey key, int limit) {
+    if (limit < 0) {
+      throw new IllegalArgumentException("Limit must be non-negative");
+    }
+    if (limit == 0) {
+      return Collections.emptyMap();
+    }
+    CheckAccess check = check(key.check());
+    List<Map.Entry<UUID, Double>> levels = new ArrayList<>();
+    for (UUID id : trackedPlayerIds()) {
+      try {
+        double level = check.violationLevelOf(id, key.threshold());
+        if (Double.isFinite(level) && level > 0) {
+          levels.add(new AbstractMap.SimpleImmutableEntry<>(id, level));
+        }
+      } catch (UnknownPlayerException disconnected) {
+        // The player left after the host supplied the IDs.
+      }
+    }
+    levels.sort(Map.Entry.<UUID, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()));
+    Map<UUID, Double> result = new LinkedHashMap<>();
+    for (int i = 0; i < Math.min(limit, levels.size()); i++) {
+      Map.Entry<UUID, Double> entry = levels.get(i);
+      result.put(entry.getKey(), entry.getValue());
+    }
+    return Collections.unmodifiableMap(result);
+  }
 
   void fallback(Object object);
 }

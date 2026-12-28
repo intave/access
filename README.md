@@ -1,124 +1,114 @@
-# intave/access
+# Intave Access
 
-This is a collection of interfaces for bukkit plugin developers interacting with the [Intave Anticheat](https://intave.de/). All classes present here will be available in the production Intave plugin. Visit our [Discord Guild](https://intave.de/go/discord) in case you run into any issues or seek any further help.
+Intave's Java API for player data, checks and cloud history. It runs on Java 8 or later and has no runtime dependencies.
 
-## Downloading the jar file
+## Add the API
 
-1. Go to https://github.com/intave/access/releases.
-2. Click on the latest release.
-3. Click on the intave-access-\<version\>.jar to download it.
+Use `compileOnly` in Gradle or `provided` in Maven so your application shares the host's copy of the API.
 
-## Using intave/access with Maven
-
-Intave Access v14.4.2+ is published via maven repository. Replace `VERSION` with the latest API version.
-
-Not every Intave update gets a new API version. [Available API versions](https://repo.janmm14.de/#browse/browse:intave:de%2Fjpx3%2Fintave%2Faccess%2Fintave-access)
-
-<details>
-    <summary><b style="color:blue">Maven</b></summary>
-
-```xml
-    <repositories>
-        <repository>
-            <id>janmm14-intave</id>
-            <url>https://repo.janmm14.de/repository/intave/</url>
-        </repository>
-    </repositories>
-```
-```xml
-   <dependencies>
-       <dependency>
-           <groupId>de.jpx3.intave.access</groupId>
-           <artifactId>intave-access</artifactId>
-           <version>VERSION</version>
-           <scope>provided</scope>
-       </dependency>
-   </dependencies>
-```
-</details>
-
-<details>
-   <summary><b>Gradle Kotlin</b></summary>
-
-```kts
-    maven {
-        url = uri("https://repo.janmm14.de/repository/intave/")
-    }
-```
-```kts
-   compileOnly("de.jpx3.intave.access:intave-access:VERSION")
-```
-
-</details>
-<details>
-   <summary><b>Gradle Groovy</b></summary>
+### Gradle
 
 ```groovy
-    maven {
-        url "https://repo.janmm14.de/repository/intave/"
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly 'ac.intave:access:15.0.0'
+}
+```
+
+### Maven
+
+```xml
+<dependency>
+    <groupId>ac.intave</groupId>
+    <artifactId>access</artifactId>
+    <version>15.0.0</version>
+    <scope>provided</scope>
+</dependency>
+```
+
+## Inspect a player
+
+The host registers its implementation with `IntaveAccessor.register(access)` and calls `IntaveAccessor.unregister(access)` on shutdown. If Intave is offline or the player has left, this lookup returns an empty `Optional`.
+
+```java
+import de.jpx3.intave.IntaveAccessor;
+import de.jpx3.intave.access.player.PlayerAccess;
+import de.jpx3.intave.access.player.PlayerSnapshot;
+import java.util.Optional;
+import java.util.UUID;
+
+class Example {
+    Optional<PlayerSnapshot> inspect(UUID playerId) {
+        return IntaveAccessor.access()
+            .flatMap(access -> access.findPlayer(playerId))
+            .map(PlayerAccess::snapshot);
     }
+}
 ```
-```groovy
-    compileOnly 'de.jpx3.intave.access:intave-access:VERSION'
+
+Capture snapshots on the thread the host uses for player access. A snapshot holds immutable values and can be passed to another thread. Take two samples from the same session to measure changes over time.
+
+| Question | API call |
+| --- | --- |
+| What is the player's trust factor? | `player.trustFactor()` |
+| How did violation levels change? | `later.activitySince(earlier).violationChanges()` |
+| How many packets per second did the client send? | `later.activitySince(earlier).packetsFromClientPerSecond()` |
+| Who has the highest reach levels? | `access.topViolations(ViolationKey.HITBOX_REACH, 5)` |
+| How many points until the next configured action? | `access.thresholds(key).pointsUntilNext(level)` |
+| Which commands would a level increase cross? | `access.thresholds(key).commandsBetween(before, after)` |
+
+Each `ViolationKey` pairs a check with a threshold path. Use `ViolationKey.of(Check.MOVEMENT)` for the default path or `ViolationKey.of(Check.MOVEMENT, "custom.thresholds")` for a custom path. Command previews leave placeholders intact and never execute commands.
+
+## Inspect a check
+
+Use `access.check(Check.AUTOCLICKER).snapshot()` to capture a check's current state. Use `access.snapshot().checks()` to capture all available checks at once.
+
+| Question | API call |
+| --- | --- |
+| Which public settings are in effect? | `check.settings().values()` |
+| What is the effective click limit? | `check.settings().get("speed-limit.max-cps", Number.class)` |
+| How often did the check run? | `check.performance().map(CheckPerformance::executionsPerSecond)` |
+| How long did an execution take on average? | `check.performance().flatMap(CheckPerformance::averageProcessingTime)` |
+| What was the 99th percentile? | `check.performance().flatMap(CheckPerformance::p99ProcessingTime)` |
+
+The host selects public settings after applying defaults and limits. Timings cover one measurement interval. A missing timing sample means the host supplied no measurements. An idle interval reports zero executions and no average.
+
+## Cloud history
+
+Use `access.isCloudActive()` to check the connection and `access.cloud().capabilities()` to see which requests the current connection supports. For example, check `access.cloud().supports(CloudCapability.PLAYTIME_HISTORY)` before offering a playtime view.
+
+```java
+import de.jpx3.intave.access.IntaveAccess;
+import de.jpx3.intave.access.check.Check;
+import de.jpx3.intave.access.cloud.ViolationTrend;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+class CloudExample {
+    CompletableFuture<Long> movementViolations(IntaveAccess access, UUID playerId) {
+        return access.cloud().violationHistory(playerId)
+            .thenApply(history -> history.totalViolations(Check.MOVEMENT));
+    }
+
+    CompletableFuture<Optional<ViolationTrend>> movementTrend(IntaveAccess access, UUID playerId) {
+        return access.cloud().violationHistory(playerId)
+            .thenApply(history -> history.trend(Check.MOVEMENT, 3));
+    }
+
+    CompletableFuture<Duration> activePlaytime(IntaveAccess access, UUID playerId) {
+        return access.cloud().playtimeHistory(playerId)
+            .thenApply(history -> history.totals().active());
+    }
+}
 ```
-</details>
 
-<details>
-<summary>up to v14.4.2</summary>
-Intave Access is published via Github Packages. Currently, Github requires authentication for accessing such packages with Maven.
+`violationHistory` groups occurrences by session, check and message. The example compares the latest three completed sessions with the preceding three by violations per active hour. Use `history.trend(3)` to count all checks. Only returned sessions with positive active playtime qualify. If either group is incomplete, the trend is empty. A zero previous rate leaves `percentageChange()` empty.
 
-1. Create a personal access token in Github with `read:packages` permission (Settings -> Developer Settings -> Personal Access Token).
-2. Create a `settings.xml` file in your `~/.m2` folder with the following contents:
-   ```xml
-   <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-     xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
-                      http://maven.apache.org/xsd/settings-1.0.0.xsd">
-     <activeProfiles>
-       <activeProfile>github</activeProfile>
-     </activeProfiles>
+`playtimeHistory` returns active and passive durations by `LocalDate` in `history.days()`. Totals cover only the dates returned by the cloud.
 
-     <profiles>
-       <profile>
-         <id>github</id>
-         <repositories>
-           <repository>
-             <id>central</id>
-             <url>https://repo1.maven.org/maven2</url>
-           </repository>
-           <repository>
-             <id>github</id>
-             <url>https://maven.pkg.github.com/intave/access</url>
-             <snapshots>
-               <enabled>true</enabled>
-             </snapshots>
-           </repository>
-         </repositories>
-       </profile>
-     </profiles>
-
-     <servers>
-       <server>
-         <id>github</id>
-         <username>USERNAME</username>
-         <password>TOKEN</password>
-       </server>
-     </servers>
-   </settings>
-   ```
-   Replace USERNAME with the username you use to log into github and TOKEN with the personal access token you just created.
-3. Add access as a dependency in your pom.xml:
-   ```xml
-   <dependencies>
-       <dependency>
-           <groupId>de.jpx3.intave.access</groupId>
-           <artifactId>intave-access</artifactId>
-           <version>VERSION</version>
-           <scope>provided</scope>
-       </dependency>
-   </dependencies>
-   ```
-   Replace VERSION with the latest API version. You can find the latest version here: https://github.com/intave/access/packages/1253852
-   
-For more information, please visit [Github's documentation on Github Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry).
-</details>
+Both requests are asynchronous and require a tracked player. An empty history means the cloud returned no data. Offline requests fail with `CloudUnavailableException` and unsupported requests fail with `UnsupportedOperationException`. The player or cloud can disconnect while a request is pending.

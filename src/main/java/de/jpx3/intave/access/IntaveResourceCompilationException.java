@@ -1,8 +1,5 @@
 package de.jpx3.intave.access;
 
-/**
- * An exception describing issues related to resource-complication faults.
- */
 public final class IntaveResourceCompilationException extends IntaveBootFailureException {
   public IntaveResourceCompilationException() {
   }
