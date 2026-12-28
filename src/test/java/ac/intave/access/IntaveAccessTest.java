@@ -61,6 +61,21 @@ class IntaveAccessTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation")
+  void spearSwapBelongsToMacroAndRetainsItsLegacyKey() {
+    assertSame(Check.MACRO, Check.fromName("mAcRo"));
+    assertEquals("Macro", Check.MACRO.typeName());
+    assertSame(Check.Category.COMBAT, Check.MACRO.category());
+    ViolationKey key = ViolationKey.of(Check.MACRO);
+    assertEquals(key, ViolationKey.MACRO_SPEAR_SWAP);
+    assertSame(ViolationKey.MACRO_SPEAR_SWAP, ViolationKey.AUTOCLICKER_SPEAR_SWAP);
+    assertEquals(key, ViolationKey.of(Check.AUTOCLICKER, "spear-swap.thresholds"));
+    assertEquals(key, ViolationKey.of("Macro", "spear-swap.thresholds"));
+    assertEquals("macro", Check.canonicalKey("Autoclicker", "spear-swap.thresholds"));
+    assertEquals(Check.AUTOCLICKER, ViolationKey.of("autoclicker").check());
+  }
+
+  @Test
   void ranksOneThresholdWithStableTiesAndSkipsDisconnectedPlayers() {
     UUID first = new UUID(0, 1);
     UUID second = new UUID(0, 2);

@@ -29,7 +29,8 @@ public enum Check {
   MOVEMENT("Movement", Category.MOVEMENT, "physics"),
   PROTOCOL("Protocol", Category.NETWORK, "protocolscanner"),
   SCAFFOLD("Scaffold", Category.INTERACTION, "placementanalysis"),
-  TIMER("Timer", Category.NETWORK);
+  TIMER("Timer", Category.NETWORK),
+  MACRO("Macro", Category.COMBAT);
 
   public enum Category {
     COMBAT, INTERACTION, MOVEMENT, NETWORK, OTHER
@@ -78,13 +79,24 @@ public enum Check {
   }
 
   public static String canonicalKey(String name) {
-    Check check = fromName(name);
+    return canonicalKey(name, DEFAULT_THRESHOLD);
+  }
+
+  public static String canonicalKey(String name, String threshold) {
+    Check check = owner(fromName(name), threshold);
     return check == null ? name.toLowerCase(Locale.ROOT) : check.key;
+  }
+
+  static Check owner(Check check, String threshold) {
+    return check == AUTOCLICKER && "spear-swap.thresholds".equalsIgnoreCase(threshold) ? MACRO : check;
   }
 
   public static String canonicalThreshold(String name, String threshold) {
     if (threshold == null) {
       threshold = DEFAULT_THRESHOLD;
+    }
+    if ("spear-swap.thresholds".equalsIgnoreCase(threshold) && owner(fromName(name), threshold) == MACRO) {
+      return DEFAULT_THRESHOLD;
     }
     if ("clickspeedlimiter".equalsIgnoreCase(name) && !threshold.startsWith("speed-limit.")) {
       return "speed-limit." + threshold;

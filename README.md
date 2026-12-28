@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'ac.intave:access:15.0.0'
+    compileOnly 'ac.intave:access:15.1.0'
 }
 ```
 
@@ -24,7 +24,7 @@ dependencies {
 <dependency>
     <groupId>ac.intave</groupId>
     <artifactId>access</artifactId>
-    <version>15.0.0</version>
+    <version>15.1.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -65,6 +65,8 @@ Each `ViolationKey` pairs a check with a threshold path. Use `ViolationKey.of(Ch
 ## Inspect a check
 
 Use `access.check(Check.AUTOCLICKER).snapshot()` to capture a check's current state. Use `access.snapshot().checks()` to capture all available checks at once.
+
+Since 15.1.0, spear-swap detections belong to `Check.MACRO`. Use `ViolationKey.MACRO_SPEAR_SWAP` for their violation level and command thresholds. The deprecated `AUTOCLICKER_SPEAR_SWAP` constant refers to the same key.
 
 | Question | API call |
 | --- | --- |
