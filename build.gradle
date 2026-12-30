@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'ac.intave'
-version = providers.gradleProperty('releaseVersion').getOrElse('15.1.1')
+version = providers.gradleProperty('releaseVersion').getOrElse('15.2.0')
 def githubRepository = providers.environmentVariable('GITHUB_REPOSITORY').getOrElse('intave/access')
 
 repositories {
@@ -51,7 +51,7 @@ publishing {
 
             pom {
                 name = 'Intave Access'
-                description = 'The public Java API for accessing Intave player data, checks and cloud history.'
+                description = 'The public Java API for accessing Intave events, player data, checks and cloud history.'
                 url = "https://github.com/${githubRepository}"
                 licenses {
                     license {

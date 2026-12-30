@@ -17,6 +17,7 @@ import ac.intave.access.check.CommandThresholds;
 import ac.intave.access.check.UnknownCheckException;
 import ac.intave.access.check.ViolationKey;
 import ac.intave.access.cloud.CloudAccess;
+import ac.intave.access.event.EventAccess;
 import ac.intave.access.player.PlayerAccess;
 import ac.intave.access.player.UnknownPlayerException;
 import ac.intave.access.player.trust.TrustFactor;
@@ -58,6 +59,8 @@ public interface IntaveAccess {
       return Optional.empty();
     }
   }
+
+  EventAccess events();
 
   CloudAccess cloud();
 
