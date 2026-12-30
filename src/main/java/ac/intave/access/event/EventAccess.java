@@ -2,8 +2,8 @@ package ac.intave.access.event;
 
 /**
  * Handlers run on the thread that raised the event, which may be different for each player.
- * Legacy listeners run first. Access handlers see their decisions and can change the outcome
- * until dispatch returns. Handler registration changes take effect on subsequent dispatches.
+ * Handlers can change the outcome until dispatch returns. Registration changes take effect
+ * on subsequent dispatches.
  * Unregister listeners on shutdown.
  *
  * <pre>{@code

@@ -1,6 +1,6 @@
 # Intave Access
 
-Intave's Java API for player data, checks and cloud history. It runs on Java 8 or later and has no runtime dependencies.
+Intave's Java API for events, player data, checks and cloud history. It runs on Java 8 or later and has no runtime dependencies.
 
 ## Add the API
 
@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'ac.intave:access:15.1.1'
+    compileOnly 'ac.intave:access:15.2.0'
 }
 ```
 
@@ -24,10 +24,79 @@ dependencies {
 <dependency>
     <groupId>ac.intave</groupId>
     <artifactId>access</artifactId>
-    <version>15.1.1</version>
+    <version>15.2.0</version>
     <scope>provided</scope>
 </dependency>
 ```
+
+## Listen to events
+
+Access discovers `@EventHandler` methods when you register a listener. Each handler must be a non-static `void` method with one event parameter. All event types and annotations live in `ac.intave.access.event` and work without Bukkit.
+
+### Log violations
+
+Call `start()` once Intave is available and `stop()` on the same instance when your integration shuts down. If Intave is offline, `IntaveAccessor.access()` returns an empty `Optional` and skips registration.
+
+```java
+import ac.intave.access.IntaveAccessor;
+import ac.intave.access.event.EventHandler;
+import ac.intave.access.event.EventPriority;
+import ac.intave.access.event.IntaveViolationEvent;
+
+class ViolationLog {
+    void start() {
+        IntaveAccessor.access().ifPresent(access -> access.events().register(this));
+    }
+
+    void stop() {
+        IntaveAccessor.access().ifPresent(access -> access.events().unregister(this));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onViolation(IntaveViolationEvent event) {
+        System.out.printf("%s %s +%.3f VL %s%n", event.playerId(), event.checkName(),
+            event.addedViolationPoints(), event.message());
+    }
+}
+```
+
+Access handlers run from `LOWEST` to `MONITOR`. Use `MONITOR` to observe the outcome. For violations, `ignoreCancelled = true` skips both `IGNORE` and `INTERRUPT` reactions.
+
+### Cancel actions for a test player
+
+Register a `TestPlayerRules` instance with the test player's UUID. This listener cancels movement setbacks and violation commands for that player. The violation itself still counts.
+
+```java
+import ac.intave.access.event.CorrectionType;
+import ac.intave.access.event.EventHandler;
+import ac.intave.access.event.IntaveCommandExecutionEvent;
+import ac.intave.access.event.IntaveCorrectionEvent;
+import java.util.UUID;
+
+class TestPlayerRules {
+    private final UUID testPlayer;
+
+    TestPlayerRules(UUID testPlayer) {
+        this.testPlayer = testPlayer;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCorrection(IntaveCorrectionEvent event) {
+        if (testPlayer.equals(event.playerId()) && event.type() == CorrectionType.MOVEMENT_SETBACK) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCommand(IntaveCommandExecutionEvent event) {
+        if (testPlayer.equals(event.playerId())) {
+            event.setCancelled(true);
+        }
+    }
+}
+```
+
+Handlers run on the thread that raised the event, and different players' events can run concurrently. Make changes such as `setCancelled(true)`, `setCommand(...)` or `suggestReaction(...)` before the handler returns.
 
 ## Inspect a player
 
